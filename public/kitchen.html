@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>廚房｜小森食堂</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main class="kitchen">
+  <header><h1>廚房</h1><span id="clock"></span></header>
+  <div class="banner warn" id="connErr" role="status">連線中斷，重新連線中</div>
+  <div class="banner danger" id="actionMsg" role="alert"></div>
+  <section>
+    <h2>待處理<span class="count" id="todoCount"></span></h2>
+    <div id="todo" class="ticket-grid" aria-live="polite"></div>
+  </section>
+  <section>
+    <h2>已完成<span class="count" id="doneCount"></span></h2>
+    <div id="done" class="ticket-grid"></div>
+  </section>
+</main>
+
+<script src="common.js"></script>
+<script>
+/* 廚房頁：每 5 秒查一次訂單清單；按鈕把狀態往下推一步 */
+const $ = (id) => document.getElementById(id);
+let pollTimer = null;
+let msgTimer = null;
+
+// 畫出一張訂單卡；已完成的沒有按鈕
+function ticket(o) {
+  const s = STATUS[o.status];
+  return `<div class="card ticket ${o.status}" data-order="${o.id}">
+    <div class="top"><span class="table">${o.tableNo} 號桌</span><span class="badge ${o.status}">${s.label}</span></div>
+    <ul>${o.items.map((l) => `<li><span>${esc(l.name)}</span><span>×${l.qty}</span></li>`).join('')}</ul>
+    <div class="top"><span class="time">#${o.id}・${timeText(o.createdAt)} 送出</span></div>
+    ${s.action ? `<button class="btn block big" data-id="${o.id}" data-to="${s.next}">${s.action}</button>` : ''}
+  </div>`;
+}
+
+// 照清單重畫待處理區與已完成區
+function render(data) {
+  $('todo').innerHTML = data.todo.length ? data.todo.map(ticket).join('') : '<div class="empty-row">目前沒有待處理的訂單</div>';
+  $('done').innerHTML = data.done.length ? data.done.map(ticket).join('') : '<div class="empty-row">還沒有已完成的訂單</div>';
+  $('todoCount').textContent = data.todo.length + ' 張';
+  $('doneCount').textContent = data.done.length + ' 張';
+}
+
+// 更新右上角的台灣時間
+function tick() { $('clock').textContent = timeText(); }
+
+// 在上方顯示操作結果的提示，3 秒後自動消失
+function showMessage(text) {
+  $('actionMsg').textContent = text;
+  $('actionMsg').classList.add('show');
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => $('actionMsg').classList.remove('show'), 3000);
+}
+
+// 查一次清單；失敗時保留上一次的清單並提示，5 秒後再試
+async function load() {
+  clearTimeout(pollTimer);
+  try {
+    const data = await api('/api/orders');
+    $('connErr').classList.remove('show');
+    render(data);
+  } catch (_) {
+    $('connErr').classList.add('show');
+  }
+  pollTimer = setTimeout(load, POLL_MS);
+}
+
+// 按「接單」或「已送餐」：按鈕先停用，結果出來後立刻重新載入清單
+document.querySelector('.kitchen').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-id]');
+  if (!b || b.disabled) return;
+  b.disabled = true;
+  try {
+    await api('/api/orders/' + b.dataset.id + '/status', { method: 'PATCH', body: JSON.stringify({ status: b.dataset.to }) });
+  } catch (err) {
+    showMessage(err.network ? '操作失敗，連不上伺服器，請再試一次' : err.message);
+  }
+  load();
+});
+
+tick();
+setInterval(tick, 10000);
+load();
+</script>
+</body>
+</html>

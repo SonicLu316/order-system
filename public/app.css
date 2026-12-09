@@ -1,0 +1,9 @@
+/* 正式版多出來的樣式：原型沒有的「已售完」與提示列位置。顏色一律用 tokens.css 的 Token */
+
+/* 已售完的餐點 */
+.menu-item.sold-out .name,
+.menu-item.sold-out .price { color: var(--color-disabled-ink); }
+.sold-tag { display: inline-block; margin-left: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--color-disabled-bg); color: var(--color-ink-2); font-size: var(--text-xs); font-weight: 700; vertical-align: middle; }
+
+/* 廚房頁上方的提示列 */
+.kitchen .banner { margin: 0; }
